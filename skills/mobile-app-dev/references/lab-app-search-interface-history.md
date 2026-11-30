@@ -36,7 +36,7 @@ NEW update group on the tracked branch, never an in-place tweak.
 ## Veto = republish the previous tree (the only mechanism)
 ```bash
 git checkout <pre-feature-commit> -- src
-export EXPO_TOKEN='<re-supplied each session; inline, never stored>'
+export EXPO_TOKEN='<re-supplied each session — never inline; the harness redacts it to `***`. Run this on the user's machine>'
 EAS_SKIP_AUTO_FINGERPRINT=1 npx eas update -p android \
   --environment production --branch development --non-interactive \
   --message "<what is being vetoed>"
@@ -55,9 +55,12 @@ screen first so `--message` maps to a `git log` line for rollback.
 - `5f75c45` A–Z rail deleted (letters gone; section headers kept)
 - `7bc2efa` recent-search chips deleted (search = match line + rows)
 
-Newest `development` update group: `d5cc9c76-1597-4101-b266-9e916cd766d0` (commit `7bc2efa`).
+Newest `development` update group: `6ae83843-2826-4de0-b47c-674bd9b89932` (commit `4199b21`, footer PNG icons). The centring fix is also live (same tree family, group `49a9c690-…` / commit `fa1af44`).
 Rollback handles: `12311edf-…` (chips kept, no rail), `e03fc3f4-…` (rail + chips),
 `6a0f9e46-…` (TAT only, no pin/rail/chips).
+
+## Footer menu (app-wide, NOT tests screen — kept here so it survives in one file)
+Footer NativeTabs now carry generated PNG icons via `<NativeTabs.Trigger.Icon src={require('../../assets/icons/*.png')}>` (home / flask / stats, cyan + gold on transparent 256px PNGs from `scripts/make_tab_icons.py`) — labels are plain text (no emoji; they render as blank glyphs on Android). Web shows labels only — verify the icons on device (no adb here). The icon require path from `src/app/_layout.tsx` is two levels up (`../../assets/...`); one level = Metro "Unable to resolve module" at bundle time.
 
 ## Verification before declaring a search change done
 ```bash

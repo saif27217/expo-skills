@@ -38,25 +38,34 @@ git commit -am "..."  # clean tree required; commit HEAD must contain the fix
 #    in files/memory/chat — the secrets-redaction policy replaces stored copies
 #    with a 3-char placeholder that fails "The bearer token is invalid"; the
 #    user must re-supply it each time it is needed.
-#    When the user PASTES a fresh token this turn, embed that exact literal
-#    (single-quoted) in the command — never re-type a previously-seen value
-#    (it may already be the redacted placeholder). `env -i` works fine.
-# 2. Verify auth WITHOUT echoing the token:
+#    NEVER pass the token inline as an env assignment (`VAR=*** — this environment
+#    redacts it to `***` before the process sees it; verified: len 3, EAS then
+#    rejects with "The bearer token is invalid"). The user must publish from their
+#    own machine or via `eas login`; hand off the exact command instead.
+# 2. Verify auth WITHOUT echoing the token — and never trust a green `whoami`
+#    without one more check: inline env assignment of the token is redacted to
+#    literal `***` in this environment (verified: len 3, every model answers
+#    "Invalid API Key"; EAS rejects the CLI's literal `***` as "bearer token is
+#    invalid" even when the user's token is active). So: print whoami, and if
+#    it says "The bearer token is invalid" with a freshly-pasted token, STOP —
+#    do not retry or rotate blindly; the user must publish from their own side
+#    (or via `eas login`). NEVER write the token to a file; never echo it.
 EXPO_TOKEN=*** eas whoami   # expect "Accounts: • <acct> (Role: Developer)"
 # 3. (first time only) put project on EAS:
 EXPO_TOKEN=*** eas init --account drsaifbiochems-team --non-interactive
 #    -> prints project URL + project UUID; writes app.json owner/id
 # 4. Publish (v27 form; --channel is rejected; --environment is REQUIRED in
-#    non-interactive mode; a missing --branch name is auto-created):
-#    production channel:
-EXPO_TOKEN='paste-fresh-literal-here' node node_modules/.bin/eas update -p android --environment production --branch production --message "..." --non-interactive
-#    Expo Go channel (verified 2026-11-18 lab-app, created branch 'development'):
-EXPO_TOKEN='paste-fresh-literal-here' node node_modules/.bin/eas update -p android --branch development --environment development --message "..." --non-interactive
+#    non-interactive mode; a missing --branch name is auto-created). RUN ON THE
+#    USER'S MACHINE — the token never passes through this environment:
+#    production channel (run on the user's side):
+node node_modules/.bin/eas update -p android --environment production --branch production --message "..." --non-interactive
+#    Expo Go channel (verified 2026-11-18 lab-app, created branch 'development'; user side):
+node node_modules/.bin/eas update -p android --branch development --environment development --message "..." --non-interactive
 # expo-cli warning "--non-interactive is not supported, use $CI=1" is harmless.
 # Report from output: Update group ID, Android update ID, runtime version,
 # Commit sha (MUST equal pushed HEAD sha), EAS Dashboard URL.
-# Prove the branch moved (token-allowed, cheap):
-EXPO_TOKEN='paste-fresh-literal-here' node node_modules/.bin/eas branch:list
+# Prove the branch moved (user side):
+node node_modules/.bin/eas branch:list
 # expect: Branch production | Group ID == printed group | fresh timestamp.
 # env -i (with PATH/HOME re-exported) also works if shell env must be cleared. Phone: the
 # installed production build picks the group up on next launch; an Expo Go
