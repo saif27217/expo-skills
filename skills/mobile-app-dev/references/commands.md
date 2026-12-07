@@ -94,3 +94,19 @@ curl -s "https://u.expo.dev/<project-uuid>" \
 Robot token limits: cannot set project icon (ProfileImageUploadSessionEntity 401 — cosmetic).
 Iterating: edit → git commit → eas update again (runtime version bumps automatically
 when code changes; SDK 58 uses expo runtime-version:query policy `SDK_VERSION`).
+
+## Data pipeline: Google Sheet → committed JSON (new app, sheet-backed)
+Read the source via Composio MCP (session first — reuse `session_id` on every later call):
+- 1. `COMPOSIO_SEARCH_TOOLS` (queries: "read values from a Google Sheets spreadsheet range", generate_id) → returns session + tool plan. Use `GOOGLESHEETS_GET_SPREADSHEET_INFO` for title/sheet names, then `GOOGLESHEETS_BATCH_GET` with `ranges: ["<Sheet>!A1:Z200"]`. Rows past the last non-empty one come back empty — stop at first fully-empty range.
+- 2. Snapshot raw rows to `scripts/sheet_dump.json` in the new repo (COMMITTED — it is the durable regeneration input; scratch dirs prune ~24h). The sheet itself is not a repo artifact.
+- 3. Extractor (`scripts/extract_drugs.py`-style): parse dump → `src/data/<x>.json` + auto-generated TS constant module (`src/utils/<x>Data.ts`) so node --test and Metro both work without JSON import attributes; validation report committed alongside (exact-name dups, route variants kept distinct, empty cells, paediatric "not recommended" rows preserved verbatim — NEVER auto-merge or fill prose). Human reviews the report before final data is committed; keep route variants as separate records (route-aware ids).
+- 4. node --test on the utils layer must stay green after every data change; tsc + npm test both pass before commit.
+- In the app: in-app counts computed at runtime from the same dataset constant (never hardcoded); display full system strings, not split buckets.
+
+## Dev-speed scaffolding from a sibling app (e.g. lab-app → drug-doses-app)
+```bash
+cp -r <sibling>/assets ./assets
+python3  # copy package.json (rename + description), tsconfig.json verbatim; drop EAS owner/projectId
+ln -s <sibling>/node_modules node_modules   # Metro + tsc + node --test work immediately
+```
+Symlink is a dev convenience ONLY — run `npm install` before any EAS deploy so the lockfile is real; never publish with a symlinked/missing node_modules. `.gitignore` the symlink (pattern `node_modules` without trailing slash — a trailing-slash pattern does NOT match the symlink itself).
